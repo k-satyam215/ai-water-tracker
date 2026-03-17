@@ -4,60 +4,60 @@ from datetime import datetime
 from src.agent import WaterIntakeAgent
 from src.database import log_intake, get_intake_history
 
-# Session state
-if "tracker_started" not in st.session_state:
-    st.session_state.tracker_started = False
+# session init
+st.session_state.setdefault("tracker_started", False)
 
-# Welcome screen
+# cache agent
+@st.cache_resource
+def load_agent():
+    return WaterIntakeAgent()
+
+agent = load_agent()
+
+# welcome screen
 if not st.session_state.tracker_started:
     st.title("💧 Welcome to AI Water Tracker")
     st.markdown("""
-    Track your daily hydration with help of an AI assistant.  
-    Log your intake, get smart feedback and stay healthy effortlessly.
+    Track your daily hydration with AI assistance.
     """)
 
     if st.button("Start Tracking"):
         st.session_state.tracker_started = True
         st.rerun()
 
-# Main Dashboard
 else:
     st.title("📊 AI Water Tracker Dashboard")
 
-    # Sidebar Input
-    st.sidebar.header("Log Your Water Intake")
+    # sidebar
+    st.sidebar.header("Log Water Intake")
     user_id = st.sidebar.number_input("User ID", min_value=1, step=1)
-    intake_ml = st.sidebar.number_input("Water Intake (ml)", min_value=0, step=100)
+    intake_ml = st.sidebar.number_input(
+        "Water Intake (ml)",
+        min_value=0,
+        max_value=5000,
+        step=100
+    )
 
-    if st.sidebar.button("Submit"):
-        if intake_ml > 0:
-            log_intake(user_id, intake_ml)
-            st.success(f"✅ Logged {intake_ml} ml for User {user_id}")
-
-            agent = WaterIntakeAgent()
-            feedback = agent.analyze_intake(intake_ml)
-            st.info(f"🤖 AI Feedback: {feedback}")
+    if st.sidebar.button("Submit Intake"):
+        if intake_ml <= 0:
+            st.error("Enter valid intake")
         else:
-            st.error("Please enter valid water intake")
+            log_intake(user_id, intake_ml)
+            st.success(f"Logged {intake_ml} ml")
 
-    # Divider
+            feedback = agent.analyze_intake(intake_ml)
+            st.info(feedback)
+
     st.markdown("---")
 
-    # History Section
-    st.header("📅 Water Intake History")
+    if st.button("Load History"):
+        history = get_intake_history(user_id)
 
-    history = get_intake_history(user_id)
+        if history:
+            df = pd.DataFrame(history, columns=["Water Intake", "Date"])
+            df["Date"] = pd.to_datetime(df["Date"])
 
-    if history:
-        dates = [datetime.strptime(row[1], "%Y-%m-%d") for row in history]
-        values = [row[0] for row in history]
-
-        df = pd.DataFrame({
-            "Date": dates,
-            "Water Intake (ml)": values
-        })
-
-        st.dataframe(df)
-        st.line_chart(df, x="Date", y="Water Intake (ml)")
-    else:
-        st.warning("No water intake data found. Please log intake first.")
+            st.dataframe(df)
+            st.line_chart(df.set_index("Date"))
+        else:
+            st.warning("No history found")
