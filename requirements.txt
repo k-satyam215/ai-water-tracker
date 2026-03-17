@@ -1,0 +1,13 @@
+langchain
+llama-index
+openai
+fastapi
+uvicorn
+streamlit
+typer
+apscheduler
+loguru
+sqlite-utils
+sqlalchemy
+langchain-groq
+python-dotenv
